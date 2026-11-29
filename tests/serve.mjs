@@ -9,10 +9,22 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 
 
 export function serve(port = 0) {
   const server = http.createServer((req, res) => {
-    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (p.endsWith('/')) p += 'index.html';
-    const file = path.join(ROOT, p);
-    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('not found'); }
+    let pathname;
+    try {
+      pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    } catch {
+      res.writeHead(400); return res.end('bad request');
+    }
+    if (pathname.includes('\0')) { res.writeHead(400); return res.end('bad request'); }
+    if (pathname.endsWith('/')) pathname += 'index.html';
+    const file = path.resolve(ROOT, '.' + pathname);
+    const relative = path.relative(ROOT, file);
+    if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+      res.writeHead(404); return res.end('not found');
+    }
+    let stat;
+    try { stat = fs.statSync(file, { throwIfNoEntry: false }); } catch { stat = undefined; }
+    if (!stat?.isFile()) { res.writeHead(404); return res.end('not found'); }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
   });

@@ -102,7 +102,7 @@ npx playwright install chromium
 npm test
 ```
 
-The smoke test opens the page in a real browser and checks 26 things: no script errors, all seven scenes reachable, the canvas actually painted, no horizontal overflow on desktop, phone and portrait tablet, the exercises scoring correctly, the language toggle and saved ticks surviving a reload, and the dark theme. GitHub Actions runs it on every push.
+The smoke test opens the page in a real browser and checks 28 things: no script errors, all seven scenes reachable, the canvas actually painted, no horizontal overflow on desktop, phone and portrait tablet, the exercises scoring correctly, the language toggle and saved ticks surviving a reload, the dark theme, and page initialization continuing while the Google Fonts stylesheet is delayed. `npm test` also runs Node tests that reject encoded path traversal and malformed URLs in the static server. GitHub Actions runs the full command on every push.
 
 ## Reuse the cover
 
