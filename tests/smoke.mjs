@@ -29,7 +29,26 @@ async function gotoScene(page, i) {
   await page.waitForFunction((i) => document.getElementById('live').textContent.startsWith((i + 1) + ' / 7'), i);
 }
 
-// 1. desktop: loads, scenes, exercises
+// 1. a delayed font stylesheet must not hold DOMContentLoaded or app initialization
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  let releaseFonts;
+  const fontGate = new Promise((resolve) => { releaseFonts = resolve; });
+  await page.route('https://fonts.googleapis.com/**', async (route) => {
+    await fontGate;
+    await route.abort();
+  });
+  const navigation = page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 3000 }).then(() => true).catch(() => false);
+  const initialized = page.waitForFunction(() => document.querySelector('#live') && document.querySelector('#live').textContent.length > 0, null, { timeout: 3000 }).then(() => true).catch(() => false);
+  const [domReady, appReady] = await Promise.all([navigation, initialized]);
+  ok(domReady && appReady, 'font stylesheet does not block page initialization');
+  releaseFonts();
+  await page.waitForLoadState('load', { timeout: 3000 }).catch(() => {});
+  await ctx.close();
+}
+
+// 2. desktop: loads, scenes, exercises
 {
   const { ctx, page, errors } = await open({ width: 1440, height: 900 });
   ok(errors.length === 0, 'desktop: no script errors', errors.join(' | '));
@@ -65,7 +84,7 @@ async function gotoScene(page, i) {
   ok((await page.textContent('.hero h1')).includes('论文'), 'language choice persists');
   await ctx.close();
 }
-// 2. phone and tablet portrait: stacked layout, no overflow
+// 3. phone and tablet portrait: stacked layout, no overflow
 for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['tablet portrait', { width: 820, height: 1100 }]]) {
   const { ctx, page, errors } = await open(vp);
   ok(errors.length === 0, `${name}: no script errors`, errors.join(' | '));
@@ -74,7 +93,7 @@ for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['tablet portr
   await gotoScene(page, 5).then(() => ok(true, `${name}: last animated scene reachable`)).catch(() => ok(false, `${name}: scene 6 reachable`));
   await ctx.close();
 }
-// 3. dark theme
+// 4. dark theme
 {
   const { ctx, page, errors } = await open({ width: 1440, height: 900 }, 'dark');
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
